@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Синхронизация локальной базы fastrep с сервером трекера задач."""
+import json
+import sqlite3
+import sys
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+TABLE_NAME = "logs"  
+
+CFG_PATH = Path.home() / ".trkclient" / "config.json"
+MARK_PATH = Path.home() / ".trkclient" / "last_sent_id"
+LOG_PATH = Path.home() / ".trkclient" / "sync.log"
+
+def read_config() -> dict:
+    """Читает конфиг, берет оттуда имя пользователя, путь к локальной бд, адрес сервера."""
+    if not CFG_PATH.exists():
+        print("Конфиг не найден.")
+        sys.exit(1)
+    return json.loads(CFG_PATH.read_text(encoding="utf-8"))
+
+
+def get_records(db_path: Path) -> tuple[list[dict], int]:
+    """Возвращает (новые записи, id последней отправленной записи)"""
+    mark = int(MARK_PATH.read_text()) if MARK_PATH.exists() else 0
+
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite.Row
+    rows = conn.execute(
+        f"SELECT id, project, description, date, created_at "
+        f"FROM {TABLE_NAME} WHERE id > ? ORDER BY id",
+        (mark,),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows], mark
+
+
+def send_records(server_url: str, user_name: str, records: list[dict]) -> dict | None:
+    """Отправляет записи на сервер, возвращает ответ сервера."""
+    payload = json.dumps(
+        {"user_name": user_name, "records": records},
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+    req = urllib.request.Request(
+        server_url.rstrip("/") + "/sync",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            answer = json.loads(resp.read())
+    except Exception as e:
+        print(f"Ошибка отправки: {e}")  
+        return None
+
+    if "accepted" not in answer:
+        print(f"Неожиданный ответ сервера: {answer}")
+        return None
+    return answer
+
+
+def update_last_check(new_id: int) -> None:
+    """Пишет новый id последней отправленной записи в файл."""
+    MARK_PATH.write_text(str(new_id))
+
+
+def main() -> None:
+    cfg = read_config()
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    log = LOG_PATH.open("a", encoding="utf-8")          
+    ts = lambda: f"{datetime.now():%Y-%m-%d %H:%M:%S}"
+
+    try:
+        db_path = Path(cfg["db_path"])
+        if not db_path.exists():
+            log.write(f"{ts()} | БД fastrep не найдена\n")
+            return
+
+        records, mark = get_records(db_path)
+        log.write(f"{ts()} | получено записей: {len(records)}, id последней отправленной записи: {mark}\n")
+        if not records:
+            return
+
+        answer = send_records(cfg["server_url"], cfg["user_name"], records)
+        if answer is None:
+            log.write(f"{ts()} | ошибка отправки, id последней отправленной записи не изменён ({mark})\n")
+            return
+
+        if answer.get("accepted"):
+            update_last_check(max(answer["accepted"]))
+            log.write(f"{ts()} | отправлено: {len(answer['accepted'])}, "
+                      f"дублей: {len(answer.get('duplicates', []))}, "
+                      f"знак: {mark} -> {max(answer['accepted'])}\n")
+        else:
+            log.write(f"{ts()} | сервер не принял записей: {answer}\n")
+    finally:
+        log.close()
+
+if __name__ == "__main__":
+    main()

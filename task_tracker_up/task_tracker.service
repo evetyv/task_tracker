@@ -1,0 +1,6 @@
+[Unit]
+Description=Отправка записей fastrep на сервер трекера
+
+[Service]
+Type=oneshot
+ExecStart=__PYTHON__ __SCRIPT__
