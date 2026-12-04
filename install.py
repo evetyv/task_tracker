@@ -8,7 +8,7 @@ import urllib.request
 from pathlib import Path
 import site
 
-SERVER_URL = "http://localhost:8000"
+SERVER_URL = "http://192.168.1.236:8000"
 
 INSTALL_DIR = Path.home() / ".task_tracker"
 SYSTEMD_DIR = Path.home() / ".config" / "systemd" / "user"
@@ -19,10 +19,14 @@ SCRIPT_DST = INSTALL_DIR / "task_tracker.py"
 
 def install_packages() -> None:
     print("=== Установка зависимостей ===")
-    subprocess.run(
-        [sys.executable, "-m", "pip", "install", "--user", "fastrep"],
-        check=True,
+    result = subprocess.run(
+        ["pip3", "install", "--user", "--quiet", "fastrep"],
+        capture_output=True, text=True,
     )
+    if result.returncode != 0:
+        print("Не удалось установить зависимости:")
+        print(result.stderr)
+        sys.exit(1)
 
     # русифицированный шаблон поверх установленной версии
     dst = (Path(site.getusersitepackages()) / "fastrep"
@@ -33,7 +37,7 @@ def install_packages() -> None:
 
 
 def registration() -> None:
-    user_name = input("Ваше имя и фамилия: ").strip()
+    user_name = input("Ваши фамилия и имя: ").strip()
     if not user_name:
         sys.exit("Имя не может быть пустым")
 
@@ -47,13 +51,14 @@ def registration() -> None:
     CONFIG_PATH.write_text(
         json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    payload = json.dumps({"name": user_name}, ensure_ascii=False).encode("utf-8")
+    payload = json.dumps({"user_name": user_name}, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(
-        SERVER_URL.rstrip("/") + "/register",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    SERVER_URL.rstrip("/") + "/register",
+    data=payload,
+    headers={"Content-Type": "application/json"},
+    method="POST",
+)
+
     try:
         with urllib.request.urlopen(req, timeout=10):
             print("Имя зарегистрировано на сервере")
@@ -85,12 +90,20 @@ def main() -> None:
     services()
     print()
     print("Установка завершена.")
-    print("Ваши записи отправляются на сервер автоматически раз в день.")
+    print("Ваши записи отправляются на сервер автоматически по средам в 9:00.")
     print("Открыть трекер можно из терминала командой:")
     print("  fastrep-ui")
-    exe = shutil.which("fastrep-ui") or str(Path.home() / ".local/bin/fastrep-ui")
-    if Path(exe).exists() or shutil.which("fastrep-ui"):
-        subprocess.run([exe])
+    print()
+    print("Сейчас отправка задач на сервер работает, если вы вошли в систему.")
+    print("Чтобы он срабатывал автоматически (в том числе после перезагрузки),")
+    print("включите linger — достаточно выполнить одну команду:")
+    print("  sudo loginctl enable-linger $USER")
+    print("(понадобится ввести пароль).")
+
+
+    #exe = shutil.which("fastrep-ui") or str(Path.home() / ".local/bin/fastrep-ui")
+    #if Path(exe).exists() or shutil.which("fastrep-ui"):
+    #    subprocess.run([exe])
 
 
 if __name__ == "__main__":

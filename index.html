@@ -23,11 +23,17 @@
             <div class="form-row">
                 <div class="form-group col-half">
                     <label for="project">Задача</label>
-                    <input type="text" id="project" name="project" list="projectList" >
-                    <datalist id="projectList">
-                        {% for proj in projects %}
-                        <option value="{{ proj }}">
-                        {% endfor %}
+                    <input list="task-types" id="project" name="project" autocomplete="off">
+                    <datalist id="task-types">
+                        <option value="Документация">
+                        <option value="Выездные мероприятия">
+                        <option value="ВКС">
+                        <option value="Составление актов"></option>
+                        <option value="Анализ вирусов"></option>
+                        <option value="Совещание"></option>
+                        <option value="Консультация пользователей"></option>
+                        <option value="Работа по СКЗИ"></option>
+                        <option value="Решение технических неполадок"></option>
                     </datalist>
                 </div>
                 

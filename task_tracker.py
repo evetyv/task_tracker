@@ -22,16 +22,18 @@ def read_config() -> dict:
 
 
 def get_records(db_path: Path) -> tuple[list[dict], int]:
-    """Возвращает (новые записи, id последней отправленной записи)"""
+    """Возвращает новые записи, id последней отправленной записи"""
     mark = int(MARK_PATH.read_text()) if MARK_PATH.exists() else 0
 
     conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite.Row
+    conn.row_factory = sqlite3.Row
     rows = conn.execute(
-        f"SELECT id, project, description, date, created_at "
+        f"SELECT id AS local_id, project, description, date, "
+        f"created_at AS updated_at "
         f"FROM {TABLE_NAME} WHERE id > ? ORDER BY id",
         (mark,),
     ).fetchall()
+
     conn.close()
     return [dict(r) for r in rows], mark
 
@@ -41,20 +43,25 @@ def send_records(server_url: str, user_name: str, records: list[dict]) -> dict |
     payload = json.dumps(
         {"user_name": user_name, "records": records},
         ensure_ascii=False,
-    ).encode("utf-8")
+    ).encode("utf-8") #делаем json строку из словаря с записью из локальной бд
 
     req = urllib.request.Request(
         server_url.rstrip("/") + "/sync",
-        data=payload,
+        data=payload,           #описание тела запроса
         headers={"Content-Type": "application/json"},
         method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            answer = json.loads(resp.read())
-    except Exception as e:
-        print(f"Ошибка отправки: {e}")  
+            answer = json.loads(resp.read()) #отправка запроса и получение ответа
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")
+        print(f"Сервер отклонил запрос ({e.code}): {body}")
         return None
+    except Exception as e:
+        print(f"Ошибка отправки: {e}")
+        return None
+
 
     if "accepted" not in answer:
         print(f"Неожиданный ответ сервера: {answer}")
@@ -90,10 +97,10 @@ def main() -> None:
             return
 
         if answer.get("accepted"):
-            update_last_check(max(answer["accepted"]))
-            log.write(f"{ts()} | отправлено: {len(answer['accepted'])}, "
+            update_last_check(max(r["local_id"] for r in records))
+            log.write(f"{ts()} | отправлено: {answer['accepted']}, "
                       f"дублей: {len(answer.get('duplicates', []))}, "
-                      f"знак: {mark} -> {max(answer['accepted'])}\n")
+                      f"знак: {mark} -> {max(r['local_id'] for r in records)}\n")
         else:
             log.write(f"{ts()} | сервер не принял записей: {answer}\n")
     finally:

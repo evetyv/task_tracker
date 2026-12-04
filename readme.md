@@ -9,8 +9,12 @@
 ```
 
 **Установка:**  
-    ```python3 <путь к папке task_tracker_up>/task_tracker_up/install.py```
+    ```python3 <путь к папке task_tracker_user>/install.py```
+После установки (для корректной работы сервиса):  
+    ```sudo loginctl enable-linger <имя пользователя>```
 
 
 **Открыть трекер можно из терминала командой:**  
     ```fastrep-ui```
+
+
