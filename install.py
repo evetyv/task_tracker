@@ -7,6 +7,7 @@ import sys
 import urllib.request
 from pathlib import Path
 import site
+import os
 
 SERVER_URL = "http://192.168.1.236:8000"
 
@@ -19,21 +20,45 @@ SCRIPT_DST = INSTALL_DIR / "task_tracker.py"
 
 def install_packages() -> None:
     print("=== Установка зависимостей ===")
-    result = subprocess.run(
-        ["pip3", "install", "--user", "--quiet", "fastrep"],
-        capture_output=True, text=True,
-    )
+
+    base = [sys.executable, "-m", "pip", "install",
+            "--user", "--quiet", "fastrep"]
+
+    result = subprocess.run(base, capture_output=True, text=True)
+
+    if result.returncode != 0:
+        # система может запрещать установку вне venv (PEP 668) — вторая попытка
+        result = subprocess.run(
+            base + ["--break-system-packages"],
+            capture_output=True, text=True,
+        )
+
     if result.returncode != 0:
         print("Не удалось установить зависимости:")
-        print(result.stderr)
+        print(result.stderr or result.stdout)
         sys.exit(1)
+
+    print("fastrep установлен.")
 
     # русифицированный шаблон поверх установленной версии
     dst = (Path(site.getusersitepackages()) / "fastrep"
-        / "ui" / "templates" / "index.html")
+           / "ui" / "templates" / "index.html")
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(SRC_DIR / "index.html", dst)
     print(f"Интерфейс русифицирован: {dst}")
+
+    # проверяем, что бинарники fastrep доступны пользователю
+    bin_fastrep = Path.home() / ".local" / "bin" / "fastrep-ui"
+    if bin_fastrep.exists():
+        local_bin = str(Path.home() / ".local" / "bin")
+        path_env = os.environ.get("PATH", "")
+        if local_bin not in path_env.split(os.pathsep):
+            print()
+            print("Внимание: pip положил fastrep в ~/.local/bin,")
+            print("но этой папки нет в PATH. Выполните:")
+            print(f'  echo "export PATH=$HOME/.local/bin:$PATH" >> ~/.bashrc')
+            print("  source ~/.bashrc")
+
 
 
 def registration() -> None:
