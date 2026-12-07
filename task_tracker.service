@@ -4,3 +4,6 @@ Description=Отправка записей fastrep на сервер треке
 [Service]
 Type=oneshot
 ExecStart=__PYTHON__ __SCRIPT__
+
+[Install]
+WantedBy=default.target

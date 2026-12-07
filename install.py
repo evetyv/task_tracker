@@ -1,64 +1,61 @@
 #!/usr/bin/env python3
-"""Установка пользовательской части трекера"""
+"""Установка пользовательской части трекера (без pip)."""
 import json
+import os
 import shutil
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
-import site
-import os
+import urllib.request
 
 SERVER_URL = "http://192.168.1.236:8000"
 
 INSTALL_DIR = Path.home() / ".task_tracker"
 SYSTEMD_DIR = Path.home() / ".config" / "systemd" / "user"
-SRC_DIR = Path(__file__).parent
+SRC_DIR = Path(__file__).resolve().parent
 
 CONFIG_PATH = INSTALL_DIR / "config.json"
-SCRIPT_DST = INSTALL_DIR / "task_tracker.py"
+
 
 def install_packages() -> None:
-    print("=== Установка зависимостей ===")
+    """Копирует fastrep (vendor) и скрипты из репозитория в ~/.task_tracker."""
+    print("=== Копирование fastrep и скриптов ===")
 
-    base = [sys.executable, "-m", "pip", "install",
-            "--user", "--quiet", "fastrep"]
+    if not (SRC_DIR / "vendor" / "fastrep").exists():
+        sys.exit("В репозитории нет папки vendor/fastrep — проверьте, что клонировали репозиторий целиком.")
 
-    result = subprocess.run(base, capture_output=True, text=True)
+    INSTALL_DIR.mkdir(parents=True, exist_ok=True)
 
-    if result.returncode != 0:
-        # система может запрещать установку вне venv (PEP 668) — вторая попытка
-        result = subprocess.run(
-            base + ["--break-system-packages"],
-            capture_output=True, text=True,
-        )
+    for item in ("vendor", "task_tracker.py", "run_ui.py"):
+        src = SRC_DIR / item
+        dst = INSTALL_DIR / item
+        if src.is_dir():
+            if dst.exists():
+                shutil.rmtree(dst)
+            shutil.copytree(src, dst)
+        else:
+            shutil.copy2(src, dst)
 
-    if result.returncode != 0:
-        print("Не удалось установить зависимости:")
-        print(result.stderr or result.stdout)
-        sys.exit(1)
+    print(f"Файлы скопированы в {INSTALL_DIR}.")
 
-    print("fastrep установлен.")
 
-    # русифицированный шаблон поверх установленной версии
-    dst = (Path(site.getusersitepackages()) / "fastrep"
-           / "ui" / "templates" / "index.html")
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy(SRC_DIR / "index.html", dst)
-    print(f"Интерфейс русифицирован: {dst}")
+def make_launcher() -> None:
+    """Создаёт команду fastrep-ui без установки пакета."""
+    bin_dir = Path.home() / ".local" / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    launcher = bin_dir / "fastrep-ui"
+    launcher.write_text(
+        f"#!/bin/sh\nexec python3 {INSTALL_DIR / 'run_ui.py'}\n",
+        encoding="utf-8",
+    )
+    launcher.chmod(0o755)
 
-    # проверяем, что бинарники fastrep доступны пользователю
-    bin_fastrep = Path.home() / ".local" / "bin" / "fastrep-ui"
-    if bin_fastrep.exists():
-        local_bin = str(Path.home() / ".local" / "bin")
-        path_env = os.environ.get("PATH", "")
-        if local_bin not in path_env.split(os.pathsep):
-            print()
-            print("Внимание: pip положил fastrep в ~/.local/bin,")
-            print("но этой папки нет в PATH. Выполните:")
-            print(f'  echo "export PATH=$HOME/.local/bin:$PATH" >> ~/.bashrc')
-            print("  source ~/.bashrc")
-
+    if str(bin_dir) not in os.environ.get("PATH", "").split(os.pathsep):
+        print()
+        print("Внимание: команда fastrep-ui создана в ~/.local/bin,")
+        print("но этой папки нет в PATH. Выполните:")
+        print('  echo "export PATH=$HOME/.local/bin:$PATH" >> ~/.bashrc')
+        print("  source ~/.bashrc")
 
 
 def registration() -> None:
@@ -78,11 +75,11 @@ def registration() -> None:
 
     payload = json.dumps({"user_name": user_name}, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(
-    SERVER_URL.rstrip("/") + "/register",
-    data=payload,
-    headers={"Content-Type": "application/json"},
-    method="POST",
-)
+        SERVER_URL.rstrip("/") + "/register",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
 
     try:
         with urllib.request.urlopen(req, timeout=10):
@@ -90,27 +87,29 @@ def registration() -> None:
     except Exception as e:
         print(f"ВНИМАНИЕ: сервер недоступен ({e}). Конфиг сохранён, регистрация не прошла.")
 
-def services() -> None:
-    # функциональный скрипт кладём на машину
-    shutil.copy(SRC_DIR / "task_tracker.py", SCRIPT_DST)
 
-    # юнит-файлы с реальными путями
+def services() -> None:
     SYSTEMD_DIR.mkdir(parents=True, exist_ok=True)
     python = sys.executable
+    script = INSTALL_DIR / "task_tracker.py"
     service = (SRC_DIR / "task_tracker.service").read_text(encoding="utf-8")
-    service = service.replace("__PYTHON__", python).replace(
-        "__SCRIPT__", str(SCRIPT_DST))
+    service = service.replace("__PYTHON__", python).replace("__SCRIPT__", str(script))
     (SYSTEMD_DIR / "task_tracker.service").write_text(service, encoding="utf-8")
     shutil.copy(SRC_DIR / "task_tracker.timer", SYSTEMD_DIR / "task_tracker.timer")
 
-    # перечитать юниты и включить таймер
-    subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
-    subprocess.run(
-        ["systemctl", "--user", "enable", "--now", "task_tracker.timer"],
-        check=True)
+    try:
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
+        subprocess.run(
+            ["systemctl", "--user", "enable", "--now", "task_tracker.timer"],
+            check=True)
+    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        print(f"ВНИМАНИЕ: не удалось включить таймер ({e}).")
+        print("Проверьте вручную: systemctl --user status task_tracker.timer")
+
 
 def main() -> None:
     install_packages()
+    make_launcher()
     registration()
     services()
     print()
@@ -124,11 +123,6 @@ def main() -> None:
     print("включите linger — достаточно выполнить одну команду:")
     print("  sudo loginctl enable-linger $USER")
     print("(понадобится ввести пароль).")
-
-
-    #exe = shutil.which("fastrep-ui") or str(Path.home() / ".local/bin/fastrep-ui")
-    #if Path(exe).exists() or shutil.which("fastrep-ui"):
-    #    subprocess.run([exe])
 
 
 if __name__ == "__main__":

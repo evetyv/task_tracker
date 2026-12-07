@@ -1,0 +1,3 @@
+[console_scripts]
+fastrep = fastrep.cli:cli
+fastrep-ui = fastrep.app:main

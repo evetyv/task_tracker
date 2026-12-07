@@ -6,12 +6,14 @@ import sys
 import urllib.request
 from datetime import datetime
 from pathlib import Path
+import urllib.error
 
 TABLE_NAME = "logs"  
 
-CFG_PATH = Path.home() / ".trkclient" / "config.json"
-MARK_PATH = Path.home() / ".trkclient" / "last_sent_id"
-LOG_PATH = Path.home() / ".trkclient" / "sync.log"
+CFG_PATH = Path.home() / ".task_tracker" / "config.json"
+MARK_PATH = Path.home() / ".task_tracker" / "last_sent_id"
+LOG_PATH = Path.home() / ".task_tracker" / "sync.log"
+
 
 def read_config() -> dict:
     """Читает конфиг, берет оттуда имя пользователя, путь к локальной бд, адрес сервера."""
@@ -96,13 +98,14 @@ def main() -> None:
             log.write(f"{ts()} | ошибка отправки, id последней отправленной записи не изменён ({mark})\n")
             return
 
-        if answer.get("accepted"):
+        accepted = answer.get("accepted", 0)
+        if accepted == len(records):
             update_last_check(max(r["local_id"] for r in records))
-            log.write(f"{ts()} | отправлено: {answer['accepted']}, "
-                      f"дублей: {len(answer.get('duplicates', []))}, "
-                      f"знак: {mark} -> {max(r['local_id'] for r in records)}\n")
+            log.write(f"{ts()} | отправлено: {accepted}, "
+                      f"метка: {mark} -> {max(r['local_id'] for r in records)}\n")
         else:
-            log.write(f"{ts()} | сервер не принял записей: {answer}\n")
+            log.write(f"{ts()} | принято {accepted} из {len(records)}, метка не сдвинута: {answer}\n")
+
     finally:
         log.close()
 

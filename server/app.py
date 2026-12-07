@@ -6,7 +6,6 @@
   POST /sync      — приём пачки записей от клиента
 """
 
-import json
 import os
 
 from flask import Flask, jsonify, request
@@ -48,9 +47,6 @@ def sync():
     if not user_name:
         return jsonify(error="Не указано имя пользователя"), 400
 
-    if not server_db.user_exists(user_name):
-        server_db.register_user(user_name)
-
     records = data.get("records")
     if not isinstance(records, list):
         return jsonify(error="Ожидается список records"), 400
@@ -74,6 +70,9 @@ def sync():
                 "updated_at": str(rec["updated_at"]).strip(),
             }
         )
+    
+    if not server_db.user_exists(user_name):
+        server_db.register_user(user_name)
 
     accepted = server_db.upsert_entries(user_name, clean)
     return jsonify(status="ok", accepted=accepted)
