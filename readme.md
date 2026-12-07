@@ -18,12 +18,10 @@ server — серверная часть
    
  
 **Установка:**  
-    ```
-    git clone https://github.com/evetyv/task_tracker
-    cd task_tracker
-    python3 install.py
-    ```
-После установки (для корректной работы сервиса):  
+    ```git clone https://github.com/evetyv/task_tracker  ```    
+    ```cd task_tracker ```     
+    ```python3 install.py  ```  
+После установки (для корректной работы сервиса):    
     ```sudo loginctl enable-linger <имя пользователя>```
 
 **Открыть трекер можно из терминала командой:**  
