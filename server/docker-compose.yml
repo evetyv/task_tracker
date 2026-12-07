@@ -1,0 +1,13 @@
+services:
+  tracker-server:
+    build: .
+    container_name: task-tracker
+    ports:
+      - "8000:5000"
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - .env
+    restart: unless-stopped
+    environment:
+      - PORT=5000
