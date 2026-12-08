@@ -45,19 +45,21 @@ def install_packages() -> None:
 
 
 def make_launcher() -> None:
+    # Windows 
     if IS_WINDOWS:
-        # Создаём fastrep-ui.bat рядом с run_ui.py
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        # на всякий случай: если pythonw не нашёлся, остаёмся на python.exe
+        ui_python = pythonw if pythonw.is_file() else sys.executable
+
         launcher = INSTALL_DIR / "fastrep-ui.bat"
         launcher.write_text(
-            f'@echo off\r\n"{sys.executable}" "{INSTALL_DIR / "run_ui.py"}" %*\r\n',
-            encoding="utf-8"
+            f'@echo off\r\nstart "" "{ui_python}" "{INSTALL_DIR / "run_ui.py"}"\r\n',
+            encoding="ascii",
         )
-        # Добавляем INSTALL_DIR в PATH пользователя (опционально, через setx)
-        print(f"Лаунчер создан: {launcher}")
-        print("Добавьте эту папку в PATH вручную, если нужно вызывать из любой точки.")
+        create_shortcut()
         return
 
-    """Создаёт команду fastrep-ui без установки пакета."""
+    # Linux
     bin_dir = Path.home() / ".local" / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
     launcher = bin_dir / "fastrep-ui"
@@ -73,6 +75,28 @@ def make_launcher() -> None:
         print("но этой папки нет в PATH. Выполните:")
         print('  echo "export PATH=$HOME/.local/bin:$PATH" >> ~/.bashrc')
         print("  source ~/.bashrc")
+
+def create_shortcut() -> None:
+    """Ярлык «Трекер задач» на рабочем столе (только Windows)."""
+    ps_script = (
+        "$d = [Environment]::GetFolderPath('Desktop'); "
+        "$s = (New-Object -ComObject WScript.Shell)"
+        f".CreateShortcut(\"$d\\Трекер задач.lnk\"); "
+        f"$s.TargetPath = '{INSTALL_DIR / 'fastrep-ui.bat'}'; "
+        f"$s.WorkingDirectory = '{INSTALL_DIR}'; "
+        f"$s.IconLocation = '{Path(sys.executable).with_name('pythonw.exe')}'; "
+        "$s.Save()"
+    )
+    try:
+        subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            check=True, capture_output=True,
+        )
+        print(f"Ярлык «Трекер задач» создан на рабочем столе.")
+    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        print(f"ВНИМАНИЕ: ярлык создать не удалось ({e}).")
+        print(f"Интерфейс запускается вручную: {INSTALL_DIR / 'fastrep-ui.bat'}")
+
 
 
 def registration() -> None:
