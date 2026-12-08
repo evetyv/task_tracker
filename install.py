@@ -147,12 +147,25 @@ def services() -> None:
             "/f",
         ]
         try:
-            subprocess.run(cmd, check=True, shell=True)
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
             print(f"Задача '{task_name}' создана в Планировщике Windows.")
         except subprocess.CalledProcessError as e:
             print(f"ВНИМАНИЕ: не удалось создать задачу ({e}).")
-            print(f"Создайте вручную в Планировщике или выполните: {' '.join(cmd)}")
+            print("Вывод schtasks:", e.stdout, e.stderr)
+            return
+
+        # Проверка: перечитываем задачу и убеждаемся, что команда записалась без искажений
+        verify = subprocess.run(
+            ["schtasks", "/query", "/tn", task_name, "/v", "/fo", "list"],
+            capture_output=True, text=True,
+        )
+        out = verify.stdout
+        if str(script) in out and str(python) in out:
+            print("Проверка пути задачи: OK.")
+        else:
+            print("ВНИМАНИЕ: в задаче записан искажённый путь, перезапустите установку.")
         return
+
 
     SYSTEMD_DIR.mkdir(parents=True, exist_ok=True)
     python = sys.executable
