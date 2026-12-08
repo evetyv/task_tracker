@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Установка пользовательской части трекера (без pip)."""
+"""Установка пользовательской части трекера ."""
 import json
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
 import urllib.request
+import sys
+
+IS_WINDOWS = sys.platform == "win32"
+IS_LINUX = sys.platform.startswith("linux")
 
 SERVER_URL = "http://192.168.1.236:8000"
 
@@ -40,6 +45,18 @@ def install_packages() -> None:
 
 
 def make_launcher() -> None:
+    if IS_WINDOWS:
+    # Создаём fastrep-ui.bat рядом с run_ui.py
+    launcher = INSTALL_DIR / "fastrep-ui.bat"
+    launcher.write_text(
+        f'@echo off\r\n"{sys.executable}" "{INSTALL_DIR / "run_ui.py"}" %*\r\n',
+        encoding="utf-8"
+    )
+    # Добавляем INSTALL_DIR в PATH пользователя (опционально, через setx)
+    print(f"Лаунчер создан: {launcher}")
+    print("Добавьте эту папку в PATH вручную, если нужно вызывать из любой точки.")
+    return
+
     """Создаёт команду fastrep-ui без установки пакета."""
     bin_dir = Path.home() / ".local" / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
@@ -89,6 +106,30 @@ def registration() -> None:
 
 
 def services() -> None:
+    if IS_WINDOWS:
+    task_name = "TaskTrackerSync"
+    script = INSTALL_DIR / "task_tracker.py"
+    python = sys.executable
+
+    # /sc weekly /d WED /st 09:00 — еженедельно по средам в 9:00
+    # /f — перезаписать, если задача уже есть
+    cmd = [
+        "schtasks", "/create",
+        "/tn", task_name,
+        "/tr", f'"{python}" "{script}"',
+        "/sc", "weekly",
+        "/d", "WED",
+        "/st", "09:00",
+        "/f",
+    ]
+    try:
+        subprocess.run(cmd, check=True, shell=True)
+        print(f"Задача '{task_name}' создана в Планировщике Windows.")
+    except subprocess.CalledProcessError as e:
+        print(f"ВНИМАНИЕ: не удалось создать задачу ({e}).")
+        print(f"Создайте вручную в Планировщике или выполните: {' '.join(cmd)}")
+    return
+
     SYSTEMD_DIR.mkdir(parents=True, exist_ok=True)
     python = sys.executable
     script = INSTALL_DIR / "task_tracker.py"
@@ -112,17 +153,15 @@ def main() -> None:
     make_launcher()
     registration()
     services()
-    print()
-    print("Установка завершена.")
+    print("\nУстановка завершена.")
     print("Ваши записи отправляются на сервер автоматически по средам в 9:00.")
-    print("Открыть трекер можно из терминала командой:")
-    print("  fastrep-ui")
-    print()
-    print("Сейчас отправка задач на сервер работает, если вы вошли в систему.")
-    print("Чтобы он срабатывал автоматически (в том числе после перезагрузки),")
-    print("включите linger — достаточно выполнить одну команду:")
-    print("  sudo loginctl enable-linger $USER")
-    print("(понадобится ввести пароль).")
+    print("Открыть трекер можно командой: fastrep-ui" if IS_WINDOWS else "  fastrep-ui")
+
+    if IS_LINUX:
+        print("\nСейчас отправка задач на сервер работает, если вы вошли в систему.")
+        print("Чтобы он срабатывал автоматически (в том числе после перезагрузки),")
+        print("включите linger — достаточно выполнить одну команду:")
+        print("  sudo loginctl enable-linger $USER")
 
 
 if __name__ == "__main__":
