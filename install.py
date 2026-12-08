@@ -46,16 +46,16 @@ def install_packages() -> None:
 
 def make_launcher() -> None:
     if IS_WINDOWS:
-    # Создаём fastrep-ui.bat рядом с run_ui.py
-    launcher = INSTALL_DIR / "fastrep-ui.bat"
-    launcher.write_text(
-        f'@echo off\r\n"{sys.executable}" "{INSTALL_DIR / "run_ui.py"}" %*\r\n',
-        encoding="utf-8"
-    )
-    # Добавляем INSTALL_DIR в PATH пользователя (опционально, через setx)
-    print(f"Лаунчер создан: {launcher}")
-    print("Добавьте эту папку в PATH вручную, если нужно вызывать из любой точки.")
-    return
+        # Создаём fastrep-ui.bat рядом с run_ui.py
+        launcher = INSTALL_DIR / "fastrep-ui.bat"
+        launcher.write_text(
+            f'@echo off\r\n"{sys.executable}" "{INSTALL_DIR / "run_ui.py"}" %*\r\n',
+            encoding="utf-8"
+        )
+        # Добавляем INSTALL_DIR в PATH пользователя (опционально, через setx)
+        print(f"Лаунчер создан: {launcher}")
+        print("Добавьте эту папку в PATH вручную, если нужно вызывать из любой точки.")
+        return
 
     """Создаёт команду fastrep-ui без установки пакета."""
     bin_dir = Path.home() / ".local" / "bin"
@@ -107,28 +107,28 @@ def registration() -> None:
 
 def services() -> None:
     if IS_WINDOWS:
-    task_name = "TaskTrackerSync"
-    script = INSTALL_DIR / "task_tracker.py"
-    python = sys.executable
+        task_name = "TaskTrackerSync"
+        script = INSTALL_DIR / "task_tracker.py"
+        python = sys.executable
 
-    # /sc weekly /d WED /st 09:00 — еженедельно по средам в 9:00
-    # /f — перезаписать, если задача уже есть
-    cmd = [
-        "schtasks", "/create",
-        "/tn", task_name,
-        "/tr", f'"{python}" "{script}"',
-        "/sc", "weekly",
-        "/d", "WED",
-        "/st", "09:00",
-        "/f",
-    ]
-    try:
-        subprocess.run(cmd, check=True, shell=True)
-        print(f"Задача '{task_name}' создана в Планировщике Windows.")
-    except subprocess.CalledProcessError as e:
-        print(f"ВНИМАНИЕ: не удалось создать задачу ({e}).")
-        print(f"Создайте вручную в Планировщике или выполните: {' '.join(cmd)}")
-    return
+        # /sc weekly /d WED /st 09:00 — еженедельно по средам в 9:00
+        # /f — перезаписать, если задача уже есть
+        cmd = [
+            "schtasks", "/create",
+            "/tn", task_name,
+            "/tr", f'"{python}" "{script}"',
+            "/sc", "weekly",
+            "/d", "WED",
+            "/st", "09:00",
+            "/f",
+        ]
+        try:
+            subprocess.run(cmd, check=True, shell=True)
+            print(f"Задача '{task_name}' создана в Планировщике Windows.")
+        except subprocess.CalledProcessError as e:
+            print(f"ВНИМАНИЕ: не удалось создать задачу ({e}).")
+            print(f"Создайте вручную в Планировщике или выполните: {' '.join(cmd)}")
+        return
 
     SYSTEMD_DIR.mkdir(parents=True, exist_ok=True)
     python = sys.executable
