@@ -15,7 +15,9 @@ DB_PATH = os.path.join(
 
 def get_connection():
     """Соединение с базой"""
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 30000")
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
@@ -54,6 +56,15 @@ def init_db():
             ON entries (date)
             """
         )
+        columns = [
+            row["name"] for row in conn.execute("PRAGMA table_info(entries)").fetchall()
+        ]
+        if "status" not in columns:
+            conn.execute(
+                "ALTER TABLE entries "
+                "ADD COLUMN status TEXT NOT NULL DEFAULT ''"
+            )
+
 
 
 def user_exists(name):
@@ -66,15 +77,19 @@ def user_exists(name):
 
 def register_user(name):
     """Регистрирует пользователя, если он ещё не зарегистрирован."""
-    with get_connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO users (name, registered_at)
-            VALUES (?, datetime('now'))
-            ON CONFLICT (name) DO NOTHING
-            """,
-            (name, ), 
-        )
+    conn = get_connection()
+    try:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO users (name, registered_at)
+                VALUES (?, datetime('now'))
+                ON CONFLICT (name) DO NOTHING
+                """,
+                (name, ), 
+            )
+    finally:
+        conn.close()
 
 
 def upsert_entries(user_name, records):
@@ -83,43 +98,53 @@ def upsert_entries(user_name, records):
     Каждая запись — словарь с ключами local_id, project, description,
     date, updated_at. Возвращает количество записей.
     """
-    with get_connection() as conn:
-        conn.executemany(
-            """
-            INSERT INTO entries
-                (user_name, local_id, project, description,
-                 date, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT (user_name, local_id) DO UPDATE SET
-                project     = excluded.project,
-                description = excluded.description,
-                date        = excluded.date,
-                updated_at  = excluded.updated_at
-            """,
-            [
-                (
-                    user_name,
-                    r["local_id"],
-                    r["project"],
-                    r["description"],
-                    r["date"],
-                    r["updated_at"],
-                )
-                for r in records
-            ],
-        )
-        return len(records)
+    conn = get_connection()
+    try:
+        with conn:
+            conn.executemany(
+                """
+                INSERT INTO entries
+                    (user_name, local_id, project, description,
+                    date, updated_at, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (user_name, local_id) DO UPDATE SET
+                    project     = excluded.project,
+                    description = excluded.description,
+                    date        = excluded.date,
+                    updated_at  = excluded.updated_at,
+                    status      = excluded.status
+                """,
+                [
+                    (
+                        user_name,
+                        r["local_id"],
+                        r["project"],
+                        r["description"],
+                        r["date"],
+                        r["updated_at"],
+                        r.get("status"),#, ""),
+                    )
+                    for r in records
+                ],
+            )
+            return len(records)
+    finally:
+        conn.close()
 
 
 def entries_for_week(week_start, week_end):
     """Все записи за период [week_start, week_end] включительно."""
-    with get_connection() as conn:
-        return conn.execute(
-            """
-            SELECT user_name, local_id, project, description, date
-            FROM entries
-            WHERE date >= ? AND date <= ?
-            ORDER BY user_name, date
-            """,
-            (week_start, week_end),
-        ).fetchall()
+    conn = get_connection()
+    try:
+        with conn:
+            return conn.execute(
+                """
+                SELECT user_name, local_id, project, description, date, status
+                FROM entries
+                WHERE date >= ? AND date <= ?
+                ORDER BY user_name, date
+                """,
+                (week_start, week_end),
+            ).fetchall()
+    finally:
+        conn.close()

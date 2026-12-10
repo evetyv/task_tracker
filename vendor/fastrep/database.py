@@ -30,10 +30,20 @@ class Database:
                 project TEXT NOT NULL,
                 description TEXT NOT NULL,
                 date TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                synced INTEGER NOT NULL DEFAULT 1
             )
         ''')
-        
+
+        # Миграция: если база старая, добавляем колонку synced
+        cursor.execute("PRAGMA table_info(logs)")
+        columns = [row[1] for row in cursor.fetchall()]
+        if 'synced' not in columns:
+            cursor.execute('ALTER TABLE logs ADD COLUMN synced INTEGER NOT NULL DEFAULT 1')
+        if 'status' not in columns:
+            cursor.execute("ALTER TABLE logs ADD COLUMN status TEXT NOT NULL DEFAULT ''")
+
+
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
@@ -42,19 +52,22 @@ class Database:
         ''')
         conn.commit()
         conn.close()
+
     
     def add_log(self, log: LogEntry) -> int:
         """Add a new log entry."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute('''
-            INSERT INTO logs (project, description, date, created_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO logs (project, description, date, status, created_at, synced)
+            VALUES (?, ?, ?, ?, ?, 0)
         ''', (
             log.project,
             log.description,
             log.date.strftime('%Y-%m-%d'),
-            log.created_at.strftime('%Y-%m-%d %H:%M:%S')
+            log.status,
+            log.created_at.strftime('%Y-%m-%d %H:%M:%S'),
+            
         ))
         log_id = cursor.lastrowid
         conn.commit()
@@ -67,7 +80,7 @@ class Database:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
-        query = 'SELECT id, project, description, date, created_at FROM logs'
+        query = 'SELECT id, project, description, date, created_at, status FROM logs'
         params = []
         
         if start_date and end_date:
@@ -96,20 +109,21 @@ class Database:
                 project=row[1],
                 description=row[2],
                 date=datetime.strptime(row[3], '%Y-%m-%d'),
-                created_at=datetime.strptime(row[4], '%Y-%m-%d %H:%M:%S')
+                created_at=datetime.strptime(row[4], '%Y-%m-%d %H:%M:%S'),
+                status=row[5]
             ))
         
         return logs
     
-    def update_log(self, log_id: int, project: str, description: str, date: datetime) -> bool:
+    def update_log(self, log_id: int, project: str, description: str, date: datetime, status:str) -> bool:
         """Update an existing log entry."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute('''
-            UPDATE logs 
-            SET project = ?, description = ?, date = ?
-            WHERE id = ?
-        ''', (project, description, date.strftime('%Y-%m-%d'), log_id))
+            UPDATE logs
+            SET project = ?, description = ?, date = ?, status = ?
+            WHERE id = ? AND synced = 0
+        ''', (project, description, date.strftime('%Y-%m-%d'), status, log_id))
         updated = cursor.rowcount > 0
         conn.commit()
         conn.close()
@@ -119,7 +133,7 @@ class Database:
         """Delete a log entry by ID."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
-        cursor.execute('DELETE FROM logs WHERE id = ?', (log_id,))
+        cursor.execute('DELETE FROM logs WHERE id = ? AND synced = 0', (log_id,))
         deleted = cursor.rowcount > 0
         conn.commit()
         conn.close()
@@ -161,3 +175,31 @@ class Database:
         ''', (key, str(value)))
         conn.commit()
         conn.close()
+
+    def get_unsynced_ids(self) -> set:
+        """IDs of entries not yet sent to the server."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT id FROM logs WHERE synced = 0')
+        ids = {row[0] for row in cursor.fetchall()}
+        conn.close()
+        return ids
+        
+    def get_log_by_id(self, log_id: int) -> Optional[LogEntry]:
+        """Get a single log entry by ID."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT id, project, description, date, status, created_at FROM logs WHERE id = ?', (log_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if not row:
+            return None
+        return LogEntry(
+            id=row[0],
+            project=row[1],
+            description=row[2],
+            date=datetime.strptime(row[3], '%Y-%m-%d'),
+            status=row[4],
+            created_at=datetime.strptime(row[5], '%Y-%m-%d %H:%M:%S')
+        )
+

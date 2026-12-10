@@ -131,40 +131,51 @@ def registration() -> None:
 
 def services() -> None:
     if IS_WINDOWS:
-        task_name = "TaskTrackerSync"
-        script = INSTALL_DIR / "task_tracker.py"
-        python = sys.executable
+    python = sys.executable
+    script = INSTALL_DIR / "task_tracker.py"
+    cmd_tr = f'"{python}" "{script}"'
 
-        # /sc weekly /d WED /st 09:00 — еженедельно по средам в 9:00
-        # /f — перезаписать, если задача уже есть
+    def create_scheduled_task(task_name: str, day: str, time: str) -> bool:
+        """Создаёт еженедельную задачу в Планировщике Windows.
+
+        Возвращает True при успехе.
+        """
         cmd = [
             "schtasks", "/create",
             "/tn", task_name,
-            "/tr", f'"{python}" "{script}"',
+            "/tr", cmd_tr,
             "/sc", "weekly",
-            "/d", "WED",
-            "/st", "09:00",
+            "/d", day,
+            "/st", time,
             "/f",
         ]
         try:
             subprocess.run(cmd, check=True, capture_output=True, text=True)
-            print(f"Задача '{task_name}' создана в Планировщике Windows.")
+            print(f"Задача '{task_name}' создана в Планировщике Windows ({day} {time}).")
         except subprocess.CalledProcessError as e:
-            print(f"ВНИМАНИЕ: не удалось создать задачу ({e}).")
+            print(f"ВНИМАНИЕ: не удалось создать задачу '{task_name}' ({e}).")
             print("Вывод schtasks:", e.stdout, e.stderr)
-            return
+            return False
 
         # Проверка: перечитываем задачу и убеждаемся, что команда записалась без искажений
         verify = subprocess.run(
             ["schtasks", "/query", "/tn", task_name, "/v", "/fo", "list"],
             capture_output=True, text=True,
         )
-        out = verify.stdout
-        if str(script) in out and str(python) in out:
-            print("Проверка пути задачи: OK.")
-        else:
-            print("ВНИМАНИЕ: в задаче записан искажённый путь, перезапустите установку.")
-        return
+        if str(script) in verify.stdout and str(python) in verify.stdout:
+            print(f"Проверка пути задачи '{task_name}': OK.")
+            return True
+        print(f"ВНИМАНИЕ: в задаче '{task_name}' записан искажённый путь, перезапустите установку.")
+        return False
+
+    # Основной синк — вторник 15:30; повторный — среда 9:00
+    ok1 = create_scheduled_task("TaskTrackerSync", "WED", "09:00")
+    ok2 = create_scheduled_task("TaskTrackerSyncRetry", "TUE", "15:30")
+
+    if not (ok1 and ok2):
+        print("ВНИМАНИЕ: часть задач не создана. Синк будет работать по расписанию только созданных задач.")
+    return
+
 
 
     SYSTEMD_DIR.mkdir(parents=True, exist_ok=True)

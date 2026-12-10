@@ -74,6 +74,10 @@ def create_app(verbosity=0):
         start_date, end_date = ReportGenerator.get_date_range('weekly')
         logs = db.get_logs(start_date, end_date)
 
+        # В блок редактирования — только неотправленные на сервер
+        unsynced = db.get_unsynced_ids()
+        editable_logs = [log for log in logs if log.id in unsynced]
+
         # Отчёт без ИИ-суммаризации: просто список задач за неделю
         template_name = db.get_setting('report_template', 'classic')
         report_html = ReportGenerator.format_report_html(logs, 'weekly', {}, template_name) if logs else ''
@@ -81,9 +85,11 @@ def create_app(verbosity=0):
         projects = db.get_all_projects()
         return render_template('index.html',
                                logs=logs,
+                               editable_logs=editable_logs,
                                projects=projects,
                                today=today,
                                report=report_html)
+
 
 
     @app.route('/add_log', methods=['POST'])
@@ -92,6 +98,7 @@ def create_app(verbosity=0):
         project = request.form.get('project')
         description = request.form.get('description')
         date_str = request.form.get('date')
+        status = request.form.get('status') 
         
         if not description:
             return jsonify({'success': False, 'error': 'Description is required'}), 400
@@ -108,7 +115,8 @@ def create_app(verbosity=0):
             id=None,
             project=project,
             description=description,
-            date=log_date
+            date=log_date,
+            status=status
         )
         
         log_id = db.add_log(entry)
@@ -116,26 +124,32 @@ def create_app(verbosity=0):
     
     @app.route('/update_log/<int:log_id>', methods=['POST'])
     def update_log(log_id):
-        """Update a log entry."""
+        """Update a log entry (only unsynced ones)."""
         project = request.form.get('project')
         description = request.form.get('description')
         date_str = request.form.get('date')
-        
+        status = request.form.get('status') 
+
         if not description:
             return jsonify({'success': False, 'error': 'Description is required'}), 400
-            
+
         if not project:
             project = "Misc"
-            
+
         try:
             log_date = datetime.strptime(date_str, '%Y-%m-%d') if date_str else datetime.now()
         except ValueError:
             return jsonify({'success': False, 'error': 'Invalid date format'}), 400
-            
-        if db.update_log(log_id, project, description, log_date):
+
+        if log_id in db.get_unsynced_ids() and db.update_log(log_id, project, description, log_date,status):
             return jsonify({'success': True, 'message': 'Log entry updated'})
-        else:
-            return jsonify({'success': False, 'error': 'Log entry not found'}), 404
+        exists = db.get_log_by_id(log_id) is not None
+        if exists:
+            return jsonify({'success': False,
+                            'error': 'Эта запись уже отправлена на сервер и не может быть изменена'}), 403
+        return jsonify({'success': False, 'error': 'Log entry not found'}), 404
+
+
 
     @app.route('/delete_log/<int:log_id>', methods=['POST'])
     def delete_log(log_id):

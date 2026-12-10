@@ -51,7 +51,7 @@ def sync():
     if not isinstance(records, list):
         return jsonify(error="Ожидается список records"), 400
 
-    required = ("local_id", "project", "description", "date", "updated_at")
+    required = ("local_id", "project", "description", "date", "updated_at", "status")
     clean = []
     for i, rec in enumerate(records):
         if not isinstance(rec, dict):
@@ -68,6 +68,8 @@ def sync():
                 "description": str(rec["description"]).strip(),
                 "date": str(rec["date"]).strip(),
                 "updated_at": str(rec["updated_at"]).strip(),
+                "status": str(rec.get("status")).strip(),
+
             }
         )
     
