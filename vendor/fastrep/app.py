@@ -13,7 +13,8 @@ from pathlib import Path
 from threading import Timer
 from .database import Database
 from .models import LogEntry
-from .report_generator import ReportGenerator
+from datetime import datetime, timedelta
+
 
 logger = logging.getLogger(__name__)
 
@@ -64,32 +65,27 @@ def create_app(verbosity=0):
     app.config['VERBOSITY'] = verbosity
     
     db = Database()
-    
+
     @app.route('/')
     def index():
         """Main page with log entry form and weekly logs."""
         today = datetime.now().strftime('%Y-%m-%d')
 
         # Отчётная неделя: среда — вторник
-        start_date, end_date = ReportGenerator.get_date_range('weekly')
-        logs = db.get_logs(start_date, end_date)
+        now = datetime.now()
+        start_date = now - timedelta(days=(now.weekday() - 2) % 7)
+        end_date = start_date + timedelta(days=6)
+        logs = db.get_logs(start_date.date(), end_date.date())
 
         # В блок редактирования — только неотправленные на сервер
-        unsynced = db.get_unsynced_ids()
-        editable_logs = [log for log in logs if log.id in unsynced]
-
-        # Отчёт без ИИ-суммаризации: просто список задач за неделю
-        template_name = db.get_setting('report_template', 'classic')
-        report_html = ReportGenerator.format_report_html(logs, 'weekly', {}, template_name) if logs else ''
+        editable_ids = set(db.get_unsynced_ids())
 
         projects = db.get_all_projects()
         return render_template('index.html',
                                logs=logs,
-                               editable_logs=editable_logs,
+                               editable_ids=editable_ids,
                                projects=projects,
-                               today=today,
-                               report=report_html)
-
+                               today=today)
 
 
     @app.route('/add_log', methods=['POST'])
@@ -161,83 +157,6 @@ def create_app(verbosity=0):
         else:
             return jsonify({'success': False, 'error': 'Log entry not found'}), 404
     
-    @app.route('/report/<mode>')
-    def report(mode):
-        """Generate and display a report."""
-        if mode not in ['weekly', 'biweekly', 'monthly']:
-            return "Invalid report mode", 400
-        
-        # Check settings for summarization
-        summarize = False
-        summary_points = "3-5"
-        timeout = 120
-        custom_instructions = ""
-        verbosity = app.config.get('VERBOSITY', 0)
-        
-        # Template settings
-        template_name = db.get_setting('report_template', 'classic')
-        
-        cline_avail = is_cline_available()
-        enabled = False
-        
-        if mode == 'weekly':
-            enabled = db.get_setting('ai_summary_weekly', 'false') == 'true'
-        elif mode == 'biweekly':
-            enabled = db.get_setting('ai_summary_biweekly', 'false') == 'true'
-        elif mode == 'monthly':
-            # Fallback to legacy setting if new one not set, but prioritize new key structure
-            enabled = db.get_setting('ai_summary_monthly', 'false') == 'true'
-            if not enabled and db.get_setting('ai_summary_enabled') == 'true':
-                 enabled = True
-
-        if enabled:
-            summary_points = db.get_setting('ai_summary_points', '3-5')
-            if not summary_points: # Handle empty string case
-                summary_points = '3-5'
-                
-            custom_instructions = db.get_setting('ai_custom_instructions', '')
-            try:
-                timeout_val = db.get_setting('ai_timeout', '120')
-                timeout = int(timeout_val) if timeout_val else 120
-            except ValueError:
-                timeout = 120
-        
-        # Collect provider settings
-        provider_config = {
-            'provider': db.get_setting('ai_provider', 'openai'),
-            'api_key': db.get_setting('ai_api_key', ''),
-            'model': db.get_setting('ai_model', ''),
-            'base_url': db.get_setting('ai_base_url', '')
-        }
-        
-        summarize = enabled 
-        
-        if summarize:
-            logger.info(f"{mode.title()} report requested. Summarization: {summarize}")
-            logger.debug(f"Provider: {provider_config['provider']}, Points: {summary_points}, Timeout: {timeout}")
-        
-        start_date, end_date = ReportGenerator.get_date_range(mode)
-        logs = db.get_logs(start_date, end_date)
-        
-        logger.info(f"Found {len(logs)} logs for period {start_date} - {end_date}")
-        
-        # Generate summaries
-        summaries = ReportGenerator.generate_summaries(
-            logs, mode, summarize, verbosity, summary_points, timeout, provider_config, 
-            custom_instructions=custom_instructions
-        )
-        
-        report_html = ReportGenerator.format_report_html(logs, mode, summaries, template_name)
-        report_text = ReportGenerator.format_report(
-            logs, mode, summaries, verbosity, custom_instructions, template_name, provider_config, timeout
-        )
-        
-        return render_template('index.html', 
-                             logs=db.get_logs(), 
-                             projects=db.get_all_projects(),
-                             report=report_html,
-                             report_text=report_text,
-                             report_mode=mode)
     
     @app.route('/settings')
     def settings():
@@ -271,7 +190,6 @@ def create_app(verbosity=0):
             'ai_model': db.get_setting('ai_model', ''),
             'ai_base_url': db.get_setting('ai_base_url', ''),
             
-            'cline_available': is_cline_available(),
             # Preferences
             'report_template': db.get_setting('report_template', 'classic'),
             'recent_logs_limit': safe_int(db.get_setting('recent_logs_limit'), 20),
@@ -337,10 +255,6 @@ def create_app(verbosity=0):
     return app
 
 
-def is_cline_available():
-    """Check if cline CLI is available."""
-    return shutil.which('cline') is not None
-
 
 def open_browser(port=5000):
     """Open browser after a short delay."""
@@ -358,17 +272,18 @@ def main(port, verbose, no_browser):
     app = create_app(verbose)
     
     print("=" * 60)
-    print("FastRep Web UI Starting...")
+    print("Запуск интерфейса...")
     if verbose > 0:
-        print(f"[VERBOSE] Verbosity level: {verbose}")
+        print(f"[ПОДРОБНО] Уровень детализации: {verbose}")
     print("=" * 60)
-    print(f"\n🚀 Access the web interface at: http://127.0.0.1:{port}")
-    print("\n📝 Features:")
-    print("  • Add and manage work logs")
-    print("  • Generate weekly, bi-weekly, and monthly reports")
-    print("  • View and delete entries")
-    print("\n⌨️  Press CTRL+C to stop the server\n")
+    print(f"\n🚀 Интерфейс доступен по адресу: http://127.0.0.1:{port}")
+    print("\n📋 Возможности:")
+    print("  • Добавление и редактирование записей о задачах")
+    print("  • Еженедельная сводка (среда — вторник)")
+    print("  • Синхронизация с сервером по вторникам и средам")
+    print("\n⌨️  Остановить сервер: CTRL+C\n")
     print("=" * 60)
+
     
     # Check DB setting for auto open
     db = Database()

@@ -14,33 +14,6 @@
                 <button onclick="setTheme('dark')" class="btn btn-secondary">🌙 Темная</button>
                 <button onclick="setTheme('system')" class="btn btn-secondary">💻 Системная</button>
             </div>
-            <p id="current-theme-text" class="info-text">Текущая тема: Системная</p>
-        </div>
-
-        <div class="settings-section">
-            <h3>Формат отображения записей</h3>
-            
-            <div class="template-selector">
-                <div class="form-group">
-                    <label>Выбор формата:</label>
-                    <select id="report-template" onchange="updateTemplatePreview()" style="width: 200px; padding: 0.5rem;">
-                        <option value="classic">Classic</option>
-                        <option value="classic_clean">Classic (No Header)</option>
-                        <option value="bold">Bold Dates</option>
-                        <option value="modern">Modern</option>
-                        <option value="professional">Professional</option>
-                        <option value="professional_clean">Professional (No Header)</option>
-                        <option value="compact">Compact</option>
-                    </select>
-                </div>
-                
-                <div class="template-preview-box">
-                    <h4>Обзор</h4>
-                    <div id="template-preview-content" class="report-content" style="margin: 0; border: 1px solid var(--border-color); padding: 1rem; border-radius: 4px; background: var(--background); white-space: normal;">
-                        <!-- Preview content injected by JS -->
-                    </div>
-                </div>
-            </div>
         </div>
         
         

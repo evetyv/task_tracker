@@ -7,7 +7,6 @@ __email__ = "hissain.khan@gmail.com"
 
 from .database import Database
 from .models import LogEntry
-from .report_generator import ReportGenerator
 
 __all__ = ["Database", "LogEntry", "ReportGenerator"]
 

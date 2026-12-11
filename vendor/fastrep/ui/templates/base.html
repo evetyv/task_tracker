@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}FastRep - Work Log Manager{% endblock %}</title>
+    <title>{% block title %}Трекер задач{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
     <script>
         // Apply theme immediately to prevent flash
@@ -21,8 +21,7 @@
     <nav class="navbar">
         <div class="container">
             <div class="nav-brand">
-                <h1>📊 FastRep</h1>
-                <p class="tagline">Work Log Manager</p>
+                <h1>📊 Трекер задач</h1>
             </div>
             <div class="nav-links">
                 <a href="{{ url_for('index') }}" class="nav-link">Трекер</a>

@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 
 import urllib.request
-import sys
 
 IS_WINDOWS = sys.platform == "win32"
 IS_LINUX = sys.platform.startswith("linux")
@@ -24,7 +23,7 @@ CONFIG_PATH = INSTALL_DIR / "config.json"
 
 def install_packages() -> None:
     """Копирует fastrep (vendor) и скрипты из репозитория в ~/.task_tracker."""
-    print("=== Копирование fastrep и скриптов ===")
+    print("=== Копирование скриптов ===")
 
     if not (SRC_DIR / "vendor" / "fastrep").exists():
         sys.exit("В репозитории нет папки vendor/fastrep — проверьте, что клонировали репозиторий целиком.")
@@ -47,11 +46,15 @@ def install_packages() -> None:
 def make_launcher() -> None:
     # Windows 
     if IS_WINDOWS:
+        old_bat = INSTALL_DIR / "fastrep-ui.bat"
+        if old_bat.exists():
+            old_bat.unlink()
+
         pythonw = Path(sys.executable).with_name("pythonw.exe")
         # на всякий случай: если pythonw не нашёлся, остаёмся на python.exe
         ui_python = pythonw if pythonw.is_file() else sys.executable
 
-        launcher = INSTALL_DIR / "fastrep-ui.bat"
+        launcher = INSTALL_DIR / "ttracker-ui.bat"
         launcher.write_text(
             f'@echo off\r\nstart "" "{ui_python}" "{INSTALL_DIR / "run_ui.py"}"\r\n',
             encoding="ascii",
@@ -62,16 +65,21 @@ def make_launcher() -> None:
     # Linux
     bin_dir = Path.home() / ".local" / "bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
-    launcher = bin_dir / "fastrep-ui"
+    launcher = bin_dir / "ttracker-ui"          
     launcher.write_text(
         f"#!/bin/sh\nexec python3 {INSTALL_DIR / 'run_ui.py'}\n",
         encoding="utf-8",
     )
     launcher.chmod(0o755)
 
+    # удаляем лаунчер со старым именем от прошлых установок
+    old_launcher = bin_dir / "fastrep-ui"
+    if old_launcher.exists():
+        old_launcher.unlink()
+
     if str(bin_dir) not in os.environ.get("PATH", "").split(os.pathsep):
         print()
-        print("Внимание: команда fastrep-ui создана в ~/.local/bin,")
+        print("Внимание: команда ttracker-ui создана в ~/.local/bin,")
         print("но этой папки нет в PATH. Выполните:")
         print('  echo "export PATH=$HOME/.local/bin:$PATH" >> ~/.bashrc')
         print("  source ~/.bashrc")
@@ -82,7 +90,7 @@ def create_shortcut() -> None:
         "$d = [Environment]::GetFolderPath('Desktop'); "
         "$s = (New-Object -ComObject WScript.Shell)"
         f".CreateShortcut(\"$d\\Трекер задач.lnk\"); "
-        f"$s.TargetPath = '{INSTALL_DIR / 'fastrep-ui.bat'}'; "
+        f"$s.TargetPath = '{INSTALL_DIR / 'ttracker-ui.bat'}'; "
         f"$s.WorkingDirectory = '{INSTALL_DIR}'; "
         f"$s.IconLocation = '{Path(sys.executable).with_name('pythonw.exe')}'; "
         "$s.Save()"
@@ -95,7 +103,7 @@ def create_shortcut() -> None:
         print(f"Ярлык «Трекер задач» создан на рабочем столе.")
     except (subprocess.CalledProcessError, FileNotFoundError) as e:
         print(f"ВНИМАНИЕ: ярлык создать не удалось ({e}).")
-        print(f"Интерфейс запускается вручную: {INSTALL_DIR / 'fastrep-ui.bat'}")
+        print(f"Интерфейс запускается вручную: {INSTALL_DIR / 'ttracker-ui.bat'}")
 
 
 
@@ -200,7 +208,7 @@ def main() -> None:
     if IS_LINUX:
         print("Открыть трекер можно:")
         print("Из терминала командой")
-        print("  fastrep-ui")
+        print("  ttracker-ui")
         print()
         print("Сейчас отправка задач на сервер работает, если вы вошли в систему.")
         print("Чтобы отправка срабатывала автоматически (в том числе после перезагрузки),")
