@@ -13,7 +13,7 @@ import sys
 IS_WINDOWS = sys.platform == "win32"
 IS_LINUX = sys.platform.startswith("linux")
 
-SERVER_URL = "http://192.168.1.236:8000"
+SERVER_URL = "https://192.168.1.236:8443"
 
 INSTALL_DIR = Path.home() / ".task_tracker"
 SYSTEMD_DIR = Path.home() / ".config" / "systemd" / "user"
@@ -130,16 +130,12 @@ def registration() -> None:
 
 
 def services() -> None:
-    if IS_WINDOWS:
     python = sys.executable
     script = INSTALL_DIR / "task_tracker.py"
     cmd_tr = f'"{python}" "{script}"'
 
     def create_scheduled_task(task_name: str, day: str, time: str) -> bool:
-        """Создаёт еженедельную задачу в Планировщике Windows.
-
-        Возвращает True при успехе.
-        """
+        """Создаёт еженедельную задачу в Планировщике Windows."""
         cmd = [
             "schtasks", "/create",
             "/tn", task_name,
@@ -157,7 +153,6 @@ def services() -> None:
             print("Вывод schtasks:", e.stdout, e.stderr)
             return False
 
-        # Проверка: перечитываем задачу и убеждаемся, что команда записалась без искажений
         verify = subprocess.run(
             ["schtasks", "/query", "/tn", task_name, "/v", "/fo", "list"],
             capture_output=True, text=True,
@@ -168,19 +163,15 @@ def services() -> None:
         print(f"ВНИМАНИЕ: в задаче '{task_name}' записан искажённый путь, перезапустите установку.")
         return False
 
-    # Основной синк — вторник 15:30; повторный — среда 9:00
-    ok1 = create_scheduled_task("TaskTrackerSync", "WED", "09:00")
-    ok2 = create_scheduled_task("TaskTrackerSyncRetry", "TUE", "15:30")
+    if IS_WINDOWS:
+        ok1 = create_scheduled_task("TaskTrackerSync", "WED", "09:00")
+        ok2 = create_scheduled_task("TaskTrackerSyncRetry", "TUE", "15:30")
+        if not (ok1 and ok2):
+            print("ВНИМАНИЕ: часть задач не создана.")
+        return
 
-    if not (ok1 and ok2):
-        print("ВНИМАНИЕ: часть задач не создана. Синк будет работать по расписанию только созданных задач.")
-    return
-
-
-
+    # Linux: systemd user timer
     SYSTEMD_DIR.mkdir(parents=True, exist_ok=True)
-    python = sys.executable
-    script = INSTALL_DIR / "task_tracker.py"
     service = (SRC_DIR / "task_tracker.service").read_text(encoding="utf-8")
     service = service.replace("__PYTHON__", python).replace("__SCRIPT__", str(script))
     (SYSTEMD_DIR / "task_tracker.service").write_text(service, encoding="utf-8")
@@ -190,10 +181,12 @@ def services() -> None:
         subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
         subprocess.run(
             ["systemctl", "--user", "enable", "--now", "task_tracker.timer"],
-            check=True)
+            check=True,
+        )
     except (subprocess.CalledProcessError, FileNotFoundError) as e:
         print(f"ВНИМАНИЕ: не удалось включить таймер ({e}).")
         print("Проверьте вручную: systemctl --user status task_tracker.timer")
+
 
 
 def main() -> None:
@@ -202,14 +195,27 @@ def main() -> None:
     registration()
     services()
     print("\nУстановка завершена.")
-    print("Ваши записи отправляются на сервер автоматически по средам в 9:00.")
+    print("Записи отправляются на сервер во вторник в 15:30 и по средам в 9:00")
 
     if IS_LINUX:
-        print("Открыть трекер можно командой: fastrep-ui" if IS_WINDOWS else "  fastrep-ui")
-        print("\nСейчас отправка задач на сервер работает, если вы вошли в систему.")
-        print("Чтобы он срабатывал автоматически (в том числе после перезагрузки),")
+        print("Открыть трекер можно:")
+        print("Из терминала командой")
+        print("  fastrep-ui")
+        print()
+        print("Сейчас отправка задач на сервер работает, если вы вошли в систему.")
+        print("Чтобы отправка срабатывала автоматически (в том числе после перезагрузки),")
         print("включите linger — достаточно выполнить одну команду:")
         print("  sudo loginctl enable-linger $USER")
+
+    if IS_WINDOWS:
+        print("Открыть трекер можно:")
+        print("Нажав на ярлык «Трекер задач» на рабочем столе.")
+        print()
+        print("Сейчас отправка задач на сервер работает, если вы вошли в систему.")
+        print("Если нужно, чтобы синхронизация шла без входа, откройте ")
+        print("Планировщик задач → TaskTrackerSync → «Свойства» → ")
+        print("→ «Выполнять вне зависимости от регистрации пользователя» (потребуются права администратора).")
+
 
 
 if __name__ == "__main__":

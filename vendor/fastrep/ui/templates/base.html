@@ -25,8 +25,8 @@
                 <p class="tagline">Work Log Manager</p>
             </div>
             <div class="nav-links">
-                <a href="{{ url_for('index') }}" class="nav-link">Home</a>
-                <a href="{{ url_for('settings') }}" class="nav-link">Settings</a>
+                <a href="{{ url_for('index') }}" class="nav-link">Трекер</a>
+                <a href="{{ url_for('settings') }}" class="nav-link">Настройки</a>
             </div>
         </div>
     </nav>
@@ -35,11 +35,6 @@
         {% block content %}{% endblock %}
     </main>
     
-    <footer>
-        <div class="container">
-            <p>&copy; 2025 FastRep | Open Source Work Log Manager</p>
-        </div>
-    </footer>
     
     {% block scripts %}{% endblock %}
 </body>

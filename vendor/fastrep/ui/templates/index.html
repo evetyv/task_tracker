@@ -99,16 +99,17 @@
                     </thead>
                     <tbody>
                         {% for log in editable_logs %}
-                        <tr id="log-{{ log.id }}">
+                    <tr id="log-{{ log.id }}">
                         <td>{{ log.date.strftime('%d.%m') }}</td>
-                        <td>{{ log.status }}</td>
                         <td><span class="badge">{{ log.project }}</span></td>
                         <td>{{ log.description }}</td>
                         <td class="actions-cell">
-                            <button onclick='editLog({{ log.id }}, "{{ log.project }}", {{ log.description|tojson }}, "{{ log.date.strftime("%Y-%m-%d") }}","{{ log.status }}")' class="btn-edit">Редактировать</button>
+                            <button onclick='editLog({{ log.id }}, "{{ log.project }}", {{ log.description|tojson }}, "{{ log.date.strftime('%Y-%m-%d') }}", "{{ log.status }}")' class="btn-edit">Редактировать</button>
                             <button onclick="deleteLog({{ log.id }})" class="btn-delete">Удалить</button>
                         </td>
+                        <td>{{ log.status }}</td>
                     </tr>
+
                         {% endfor %}
                     </tbody>
                 </table>
@@ -174,13 +175,14 @@ document.getElementById('logForm').addEventListener('submit', async (e) => {
     }
 });
 
-function editLog(id, project, description, date) {
+function editLog(id, project, description, date, status) {
     document.getElementById('form-title').textContent = '✏️ Редактировать запись';
     document.getElementById('logId').value = id;
     document.getElementById('project').value = project;
     document.getElementById('description').value = description;
     document.getElementById('date').value = date;
-    
+    document.getElementById('status').value = status;
+
     document.getElementById('submitBtn').textContent = 'Сохранить изменения';
     document.getElementById('cancelBtn').style.display = 'inline-block';
     

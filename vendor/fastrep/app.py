@@ -125,29 +125,31 @@ def create_app(verbosity=0):
     @app.route('/update_log/<int:log_id>', methods=['POST'])
     def update_log(log_id):
         """Update a log entry (only unsynced ones)."""
-        project = request.form.get('project')
-        description = request.form.get('description')
-        date_str = request.form.get('date')
-        status = request.form.get('status') 
+        existing = db.get_log_by_id(log_id)
+        if existing is None:
+            return jsonify({'success': False, 'error': 'Log entry not found'}), 404
 
+        if log_id not in db.get_unsynced_ids():
+            return jsonify({'success': False,
+                            'error': 'Эта запись уже отправлена на сервер и не может быть изменена'}), 403
+
+        description = request.form.get('description') or existing.description
         if not description:
             return jsonify({'success': False, 'error': 'Description is required'}), 400
 
-        if not project:
-            project = "Misc"
+        project = request.form.get('project') or existing.project
+        status  = request.form.get('status')  or existing.status
 
+        date_str = request.form.get('date')
         try:
-            log_date = datetime.strptime(date_str, '%Y-%m-%d') if date_str else datetime.now()
+            log_date = datetime.strptime(date_str, '%Y-%m-%d') if date_str else existing.date
         except ValueError:
             return jsonify({'success': False, 'error': 'Invalid date format'}), 400
 
-        if log_id in db.get_unsynced_ids() and db.update_log(log_id, project, description, log_date,status):
-            return jsonify({'success': True, 'message': 'Log entry updated'})
-        exists = db.get_log_by_id(log_id) is not None
-        if exists:
-            return jsonify({'success': False,
-                            'error': 'Эта запись уже отправлена на сервер и не может быть изменена'}), 403
-        return jsonify({'success': False, 'error': 'Log entry not found'}), 404
+        db.update_log(log_id, project, description, log_date, status)
+        return jsonify({'success': True, 'message': 'Log entry updated'})
+
+
 
 
 

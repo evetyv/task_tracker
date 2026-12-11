@@ -5,109 +5,24 @@
 {% block content %}
 <div class="settings-page">
     <div class="card">
-        <h2>⚙️ Settings</h2>
+        <h2>⚙️ Настройки</h2>
 
         <div class="settings-section">
-            <h3>Appearance</h3>
-            <p class="info-text">
-                Choose your preferred theme.
-            </p>
+            <h3>Тема</h3>
             <div class="theme-toggle">
-                <button onclick="setTheme('light')" class="btn btn-secondary">☀️ Light</button>
-                <button onclick="setTheme('dark')" class="btn btn-secondary">🌙 Dark</button>
-                <button onclick="setTheme('system')" class="btn btn-secondary">💻 System</button>
+                <button onclick="setTheme('light')" class="btn btn-secondary">☀️ Светлая</button>
+                <button onclick="setTheme('dark')" class="btn btn-secondary">🌙 Темная</button>
+                <button onclick="setTheme('system')" class="btn btn-secondary">💻 Системная</button>
             </div>
-            <p id="current-theme-text" class="info-text">Current theme: System</p>
+            <p id="current-theme-text" class="info-text">Текущая тема: Системная</p>
         </div>
 
         <div class="settings-section">
-            <h3>AI Summarization</h3>
-            <p class="info-text">
-                Automatically summarize project logs in monthly reports using Cline CLI.
-            </p>
-            
-            <div id="ai-status" class="status-indicator">
-                Checking availability...
-            </div>
-            
-            <div class="toggle-container" style="margin-top: 1rem; display: block;">
-                <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Enable Summarization for:</label>
-                <div style="display: flex; gap: 1.5rem; flex-wrap: wrap;">
-                    <div class="toggle-container">
-                        <label class="switch">
-                            <input type="checkbox" id="ai-weekly" onchange="updateAiSettings()">
-                            <span class="slider round"></span>
-                        </label>
-                        <span>Weekly</span>
-                    </div>
-                    <div class="toggle-container">
-                        <label class="switch">
-                            <input type="checkbox" id="ai-biweekly" onchange="updateAiSettings()">
-                            <span class="slider round"></span>
-                        </label>
-                        <span>Bi-weekly</span>
-                    </div>
-                    <div class="toggle-container">
-                        <label class="switch">
-                            <input type="checkbox" id="ai-monthly" onchange="updateAiSettings()">
-                            <span class="slider round"></span>
-                        </label>
-                        <span>Monthly</span>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="form-group" style="margin-top: 1rem;">
-                <label for="ai-points">Number of Summary Points</label>
-                <input type="text" id="ai-points" placeholder="e.g. 3-5" onchange="updateAiSettings()" style="width: 200px;">
-                <p class="info-text" style="margin-top: 0.25rem;">Specify a range (e.g. "3-5") or a fixed number (e.g. "5").</p>
-            </div>
-
-            <div class="form-group" style="margin-top: 1rem;">
-                <label for="ai-timeout">Timeout (seconds)</label>
-                <input type="number" id="ai-timeout" placeholder="120" onchange="updateAiSettings()" style="width: 200px;">
-                <p class="info-text" style="margin-top: 0.25rem;">Maximum time to wait for AI response per project.</p>
-            </div>
-
-            <div class="form-group" style="margin-top: 1rem;">
-                <label for="ai-instructions">Custom AI Instructions</label>
-                <textarea id="ai-instructions" rows="3" onchange="updateAiSettings()" placeholder="E.g. 'Focus on technical details', 'Use bullet points only', etc."></textarea>
-                <p class="info-text" style="margin-top: 0.25rem;">Additional instructions for the final report improvement step.</p>
-            </div>
-
-            <div class="form-group" style="margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
-                <label for="ai-provider">AI Provider</label>
-                <select id="ai-provider" onchange="updateAiSettings(); toggleProviderFields();" style="width: 200px; padding: 0.5rem;">
-                    <option value="openai">OpenAI</option>
-                    <option value="anthropic">Anthropic</option>
-                    <option value="gemini">Google Gemini</option>
-                    <option value="custom">Custom (OpenAI Compatible)</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="ai-api-key">API Key</label>
-                <input type="password" id="ai-api-key" onchange="updateAiSettings()" style="width: 100%;">
-            </div>
-
-            <div class="form-group">
-                <label for="ai-model">Model Name (Optional)</label>
-                <input type="text" id="ai-model" placeholder="Default" onchange="updateAiSettings()" style="width: 100%;">
-            </div>
-
-            <div class="form-group" id="base-url-group" style="display:none;">
-                <label for="ai-base-url">Base URL (For Custom)</label>
-                <input type="text" id="ai-base-url" placeholder="http://localhost:11434/v1" onchange="updateAiSettings()" style="width: 100%;">
-            </div>
-        </div>
-
-        <div class="settings-section">
-            <h3>Report Template</h3>
-            <p class="info-text">Choose a formatting style for your reports.</p>
+            <h3>Формат отображения записей</h3>
             
             <div class="template-selector">
                 <div class="form-group">
-                    <label>Select Template:</label>
+                    <label>Выбор формата:</label>
                     <select id="report-template" onchange="updateTemplatePreview()" style="width: 200px; padding: 0.5rem;">
                         <option value="classic">Classic</option>
                         <option value="classic_clean">Classic (No Header)</option>
@@ -120,72 +35,36 @@
                 </div>
                 
                 <div class="template-preview-box">
-                    <h4>Preview</h4>
+                    <h4>Обзор</h4>
                     <div id="template-preview-content" class="report-content" style="margin: 0; border: 1px solid var(--border-color); padding: 1rem; border-radius: 4px; background: var(--background); white-space: normal;">
                         <!-- Preview content injected by JS -->
                     </div>
                 </div>
             </div>
         </div>
+        
+        
+        <div class="settings-section">
+            <h3>Управление базой данных</h3>
+            <p class="info-text">
+                ⚠️ Предупреждение: будут безвозвратно удалены все записи, это действие нельзя отменить. 
+            </p>
+            
+            <button onclick="clearDatabase()" class="btn btn-danger">Удалить все записи</button>
+        </div>
+        
+        <div class="settings-section">
+            <h3>Расположение базы данных</h3>
+            <p class="info-text">
+                Ваши записи хранятся в: <code>~/.fastrep/fastrep.db</code>
+            </p>
+        </div>
+        
 
-        <div class="settings-section">
-            <h3>Preferences</h3>
-            
-            <div class="form-group">
-                <label for="recent-limit">Recent Logs Limit</label>
-                <input type="number" id="recent-limit" placeholder="20" onchange="updatePreferences()" style="width: 200px;">
-                <p class="info-text" style="margin-top: 0.25rem;">Number of recent logs to display on dashboard.</p>
-            </div>
-            
-            <div class="toggle-container">
-                <label class="switch">
-                    <input type="checkbox" id="auto-browser" onchange="updatePreferences()">
-                    <span class="slider round"></span>
-                </label>
-                <span>Auto-open Browser on Startup</span>
-            </div>
-        </div>
-        
-        
-        <div class="settings-section">
-            <h3>Database Management</h3>
-            <p class="info-text">
-                ⚠️ Warning: Clearing the database will permanently delete all log entries. This action cannot be undone.
-            </p>
-            
-            <button onclick="clearDatabase()" class="btn btn-danger">Clear All Data</button>
-        </div>
-        
-        <div class="settings-section">
-            <h3>Database Location</h3>
-            <p class="info-text">
-                Your logs are stored in: <code>~/.fastrep/fastrep.db</code>
-            </p>
-        </div>
-        
-        <div class="settings-section">
-            <h3>CLI Access</h3>
-            <p class="info-text">
-                You can also manage your logs using the command line:
-            </p>
-            <pre><code>fastrep log -p "Project Name" -d "Description"
-fastrep view --mode weekly
-fastrep list
-fastrep delete --id 1</code></pre>
-        </div>
-        
-        <div class="settings-section">
-            <h3>About</h3>
-            <p class="info-text">
-                FastRep v2.0.9<br>
-                A simple work log manager for tracking daily activities and generating reports.<br>
-                <a href="https://github.com/hissain/fastrep" target="_blank">GitHub Repository</a>
-            </p>
-        </div>
     </div>
     
     <div class="card">
-        <a href="{{ url_for('index') }}" class="btn btn-secondary">← Back to Home</a>
+        <a href="{{ url_for('index') }}" class="btn btn-secondary">← Трекер</a>
     </div>
 </div>
 {% endblock %}
@@ -231,114 +110,6 @@ function toggleProviderFields() {
     }
 }
 
-// AI Settings
-async function loadAiSettings() {
-    try {
-        const response = await fetch('/api/settings');
-        const settings = await response.json();
-        
-        const statusDiv = document.getElementById('ai-status');
-        const toggle = document.getElementById('ai-toggle'); // Note: this ID is no longer used for main toggle, but kept if needed
-        
-        if (settings.cline_available) {
-            statusDiv.innerHTML = '✅ Cline CLI detected';
-            statusDiv.className = 'status-indicator success';
-        } else {
-            statusDiv.innerHTML = '❌ Cline CLI not found';
-            statusDiv.className = 'status-indicator error';
-        }
-        
-        document.getElementById('ai-weekly').checked = settings.ai_summary_weekly;
-        document.getElementById('ai-biweekly').checked = settings.ai_summary_biweekly;
-        document.getElementById('ai-monthly').checked = settings.ai_summary_monthly;
-        
-        if (settings.ai_summary_points) {
-            document.getElementById('ai-points').value = settings.ai_summary_points;
-        }
-        if (settings.ai_timeout) {
-            document.getElementById('ai-timeout').value = settings.ai_timeout;
-        }
-        if (settings.ai_custom_instructions) {
-            document.getElementById('ai-instructions').value = settings.ai_custom_instructions;
-        }
-        
-        if (settings.ai_provider) document.getElementById('ai-provider').value = settings.ai_provider;
-        if (settings.ai_api_key) document.getElementById('ai-api-key').value = settings.ai_api_key;
-        if (settings.ai_model) document.getElementById('ai-model').value = settings.ai_model;
-        if (settings.ai_base_url) document.getElementById('ai-base-url').value = settings.ai_base_url;
-        
-        toggleProviderFields();
-        
-        // Templates
-        if (settings.report_template) {
-            document.getElementById('report-template').value = settings.report_template;
-        }
-        updateTemplatePreview();
-        
-        // Preferences
-        if (settings.recent_logs_limit) {
-            document.getElementById('recent-limit').value = settings.recent_logs_limit;
-        }
-        document.getElementById('auto-browser').checked = settings.auto_open_browser;
-
-    } catch (error) {
-        console.error('Error loading settings:', error);
-    }
-}
-
-async function updatePreferences() {
-    const limit = document.getElementById('recent-limit').value;
-    const autoBrowser = document.getElementById('auto-browser').checked;
-    
-    try {
-        await fetch('/api/settings', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-                recent_logs_limit: limit,
-                auto_open_browser: autoBrowser
-            })
-        });
-    } catch (error) {
-        console.error('Error updating preferences:', error);
-    }
-}
-
-async function updateAiSettings() {
-    const weekly = document.getElementById('ai-weekly').checked;
-    const biweekly = document.getElementById('ai-biweekly').checked;
-    const monthly = document.getElementById('ai-monthly').checked;
-    
-    const points = document.getElementById('ai-points').value;
-    const timeout = document.getElementById('ai-timeout').value;
-    const instructions = document.getElementById('ai-instructions').value;
-    
-    const provider = document.getElementById('ai-provider').value;
-    const apiKey = document.getElementById('ai-api-key').value;
-    const model = document.getElementById('ai-model').value;
-    const baseUrl = document.getElementById('ai-base-url').value;
-    
-    try {
-        await fetch('/api/settings', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-                ai_summary_weekly: weekly,
-                ai_summary_biweekly: biweekly,
-                ai_summary_monthly: monthly,
-                ai_summary_points: points,
-                ai_timeout: timeout,
-                ai_custom_instructions: instructions,
-                ai_provider: provider,
-                ai_api_key: apiKey,
-                ai_model: model,
-                ai_base_url: baseUrl
-            })
-        });
-    } catch (error) {
-        console.error('Error updating settings:', error);
-    }
-}
 
 function updateTemplatePreview() {
     const template = document.getElementById('report-template').value;
@@ -401,44 +172,5 @@ function updateTemplatePreview() {
     }).catch(err => console.error(err));
 }
 
-// Load settings on page load
-loadAiSettings();
-
-async function clearDatabase() {
-    const confirmed = confirm(
-        '⚠️ Are you absolutely sure you want to delete ALL log entries?\n\n' +
-        'This action cannot be undone!'
-    );
-    
-    if (!confirmed) {
-        return;
-    }
-    
-    const doubleCheck = confirm(
-        'This is your last chance!\n\n' +
-        'Click OK to permanently delete all data.'
-    );
-    
-    if (!doubleCheck) {
-        return;
-    }
-    
-    try {
-        const response = await fetch('/clear_all', {
-            method: 'POST'
-        });
-        
-        const result = await response.json();
-        
-        if (result.success) {
-            alert('✓ All data has been cleared successfully.');
-            window.location.href = '/';
-        } else {
-            alert('✗ Error clearing database');
-        }
-    } catch (error) {
-        alert('✗ Error clearing database');
-    }
-}
 </script>
 {% endblock %}

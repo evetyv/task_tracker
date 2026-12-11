@@ -2,8 +2,9 @@ services:
   tracker-server:
     build: .
     container_name: task-tracker
+    command: ["gunicorn", "--workers", "2", "--bind", "0.0.0.0:5000", "app:app"]
     ports:
-      - "8000:5000"
+      - "127.0.0.1:8000:5000"     
     volumes:
       - ./data:/app/data
     env_file:
@@ -11,3 +12,5 @@ services:
     restart: unless-stopped
     environment:
       - PORT=5000
+      
+

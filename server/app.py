@@ -13,6 +13,11 @@ from flask import Flask, jsonify, request
 import server_db
 
 app = Flask(__name__)
+app.json.ensure_ascii = False
+
+
+from analytics_api import analytics_bp
+app.register_blueprint(analytics_bp)
 
 
 @app.route("/health")
